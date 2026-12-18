@@ -1,0 +1,105 @@
+package doer
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestFetchSummary_AggregatesCounts(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/todo_lists.json" {
+			t.Fatalf("unexpected path: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[
+			{"id": 1, "title": "Inbox", "done_count": 3, "total_count": 18},
+			{"id": 2, "title": "Content Ideas", "done_count": 0, "total_count": 3}
+		]`))
+	}))
+	defer srv.Close()
+
+	client := NewClient(srv.URL + "/")
+	summary, err := client.FetchSummary(context.Background())
+	if err != nil {
+		t.Fatalf("FetchSummary failed: %v", err)
+	}
+
+	if summary.TotalDone != 3 {
+		t.Errorf("expected TotalDone=3, got %d", summary.TotalDone)
+	}
+	if summary.TotalNotDone != 18 {
+		t.Errorf("expected TotalNotDone=18, got %d", summary.TotalNotDone)
+	}
+	if summary.Total != 21 {
+		t.Errorf("expected Total=21, got %d", summary.Total)
+	}
+	if len(summary.Lists) != 2 {
+		t.Errorf("expected 2 lists, got %d", len(summary.Lists))
+	}
+}
+
+func TestFetchSummary_ComputesFromItemsFallback(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[
+			{"id": 1, "title": "Sprint", "items": [{"done": true}, {"done": false}, {"done": true}]}
+		]`))
+	}))
+	defer srv.Close()
+
+	client := NewClient(srv.URL)
+	summary, err := client.FetchSummary(context.Background())
+	if err != nil {
+		t.Fatalf("FetchSummary failed: %v", err)
+	}
+
+	if summary.TotalDone != 2 || summary.TotalNotDone != 1 || summary.Total != 3 {
+		t.Errorf("unexpected counts: done=%d notDone=%d total=%d",
+			summary.TotalDone, summary.TotalNotDone, summary.Total)
+	}
+}
+
+func TestFetchSummary_MissingRemoteURL(t *testing.T) {
+	client := NewClient("")
+	_, err := client.FetchSummary(context.Background())
+	if !errors.Is(err, ErrMissingRemoteURL) {
+		t.Fatalf("expected ErrMissingRemoteURL, got %v", err)
+	}
+}
+
+func TestFetchSummary_HTTPError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	client := NewClient(srv.URL)
+	_, err := client.FetchSummary(context.Background())
+	if err == nil {
+		t.Fatal("expected error for 500 status, got nil")
+	}
+}
+
+func TestWidget_RenderSummaryAndError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[{"id": 1, "title": "Inbox", "done_count": 3, "total_count": 18}]`))
+	}))
+	defer srv.Close()
+
+	w := NewWidget(&Settings{RemoteURL: srv.URL})
+	out := w.Content(context.Background())
+	if !strings.Contains(out, "3 done") || !strings.Contains(out, "15 not done") || !strings.Contains(out, "Inbox") {
+		t.Errorf("unexpected widget output: %q", out)
+	}
+
+	errWidget := NewWidget(&Settings{RemoteURL: ""})
+	errOut := errWidget.Content(context.Background())
+	if !strings.Contains(errOut, "DOER_REMOTE_URL is not set") {
+		t.Errorf("unexpected error output: %q", errOut)
+	}
+}
