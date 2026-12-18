@@ -103,3 +103,52 @@ func TestWidget_RenderSummaryAndError(t *testing.T) {
 		t.Errorf("unexpected error output: %q", errOut)
 	}
 }
+
+func BenchmarkCountMarkdownCheckboxes(b *testing.B) {
+	body := strings.Repeat("- [x] completed task\n- [ ] pending task\n* [X] another done\n  - [ ] indented\nplain text line\n", 20)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		countMarkdownCheckboxes(body)
+	}
+}
+
+func BenchmarkRenderSummary(b *testing.B) {
+	lists := make([]TodoList, 20)
+	for i := range lists {
+		lists[i] = TodoList{
+			ID:    i + 1,
+			Title: "Project List",
+			Body:  strings.Repeat("- [x] done\n- [ ] todo\n", 10),
+		}
+	}
+	summary := &Summary{
+		TotalDone:    200,
+		TotalNotDone: 200,
+		Total:        400,
+		Lists:        lists,
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = RenderSummary(summary)
+	}
+}
+
+func BenchmarkFetchSummary(b *testing.B) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"todo_lists":[
+			{"id": 1, "title": "Inbox", "done_count": 3, "total_count": 18},
+			{"id": 2, "title": "Sprint", "body": "- [x] done\n- [ ] todo 1\n- [ ] todo 2"}
+		]}`))
+	}))
+	defer srv.Close()
+
+	client := NewClient(srv.URL)
+	ctx := context.Background()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := client.FetchSummary(ctx); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

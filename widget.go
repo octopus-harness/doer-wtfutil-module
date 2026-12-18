@@ -48,6 +48,7 @@ func RenderSummary(summary *Summary) string {
 	}
 
 	var b strings.Builder
+	b.Grow(64 + len(summary.Lists)*48)
 	fmt.Fprintf(&b, " [white]Total:[white] [green]%d done[white] / [yellow]%d not done[white] (%d total)\n",
 		summary.TotalDone, summary.TotalNotDone, summary.Total)
 

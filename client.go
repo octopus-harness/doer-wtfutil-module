@@ -53,7 +53,15 @@ func (l TodoList) Counts() (done, notDone, total int) {
 }
 
 func countMarkdownCheckboxes(body string) (done, notDone, total int) {
-	for _, line := range strings.Split(body, "\n") {
+	for len(body) > 0 {
+		var line string
+		if idx := strings.IndexByte(body, '\n'); idx >= 0 {
+			line = body[:idx]
+			body = body[idx+1:]
+		} else {
+			line = body
+			body = ""
+		}
 		trimmed := strings.TrimSpace(line)
 		switch {
 		case strings.HasPrefix(trimmed, "- [x] "), strings.HasPrefix(trimmed, "- [X] "),
@@ -129,8 +137,10 @@ func (c *Client) FetchSummary(ctx context.Context) (*Summary, error) {
 	summary := &Summary{
 		Lists: lists,
 	}
-	for _, list := range lists {
-		done, notDone, total := list.Counts()
+	for i := range lists {
+		done, notDone, total := lists[i].Counts()
+		lists[i].DoneCount = done
+		lists[i].TotalCount = total
 		summary.TotalDone += done
 		summary.TotalNotDone += notDone
 		summary.Total += total
