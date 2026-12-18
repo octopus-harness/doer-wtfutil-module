@@ -1,16 +1,59 @@
 # doer-wtfutil-module
 
-A Go module for [wtfutil](https://github.com/wtfutil/wtf) that connects to an unauthenticated [Doer](https://github.com/octopus-harness/doer) instance and displays total **done** vs. **not done** todo counts across all lists, along with a per-list breakdown.
+[![Go Version](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![wtfutil](https://img.shields.io/badge/wtfutil-module-blue)](https://github.com/wtfutil/wtf)
 
-## Configuration
+A lightweight, idiomatic Go module for [wtfutil](https://github.com/wtfutil/wtf) that integrates with an unauthenticated [Doer](https://github.com/octopus-harness/doer) instance to surface real-time **done** vs. **not done** todo metrics and per-list progress directly in your terminal dashboard.
 
-Set `DOER_REMOTE_URL` in your environment:
+## Widget Preview
+
+```text
+┌─ Doer ───────────────────────────────────────┐
+│ Total: 12 done / 5 not done (17 total)       │
+│                                              │
+│ Work: 8/10 done                              │
+│ Personal: 4/7 done                           │
+└──────────────────────────────────────────────┘
+```
+
+## Key Features
+
+- **Aggregated & Per-List Metrics**: Displays global completion counts alongside a per-list breakdown formatted with `tview` color tags.
+- **Zero-Dependency Core**: Built purely on the Go standard library (`net/http`, `context`, `encoding/json`, `strings`).
+- **Context-Aware & Resilient**: Supports `context.Context` cancellation/timeouts and renders clean, non-crashing error states inside the widget.
+- **Automated `wtfutil` Integration**: Includes an `install.sh` script that wires the module into `$WTFUTIL_DIR/modules/doer/`, registers it in `widget_maker.go`, and rebuilds `wtf`.
+
+## Architecture Overview
+
+| File | Responsibility |
+| :--- | :--- |
+| `client.go` | HTTP client for fetching and aggregating Doer todo lists and items. |
+| `widget.go` | `Widget` lifecycle, `tview`-formatted `RenderSummary`, and `RenderError` rendering. |
+| `settings.go` | Environment-driven configuration (`DOER_REMOTE_URL`) and widget defaults. |
+| `client_test.go` | Unit tests using `net/http/httptest` to verify API parsing, aggregation, and error handling. |
+| `install.sh` | Idempotent installer that copies the module into `wtfutil`, registers it, and runs `go install .`. |
+
+## Quick Start & Configuration
+
+### 1. Set the Doer Endpoint
+
+Export `DOER_REMOTE_URL` in your shell environment:
 
 ```bash
 export DOER_REMOTE_URL="http://localhost:3000"
 ```
 
-Example `wtfutil` `config.yml` entry:
+### 2. Install into `wtfutil`
+
+Run the included install script (defaults to `/Users/leonid/src/wtfutil`; override with `WTFUTIL_DIR`):
+
+```bash
+./install.sh
+```
+
+### 3. Configure `wtfutil`
+
+Add the `doer` module to your `wtfutil` `config.yml`:
 
 ```yaml
 wtf:
@@ -25,17 +68,9 @@ wtf:
       refreshInterval: 300
 ```
 
-## Integration into `wtfutil`
-
-Run the included install script (defaults to `/Users/leonid/src/wtfutil`, override with `WTFUTIL_DIR`):
-
-```bash
-./install.sh
-```
-
-This copies the module into `$WTFUTIL_DIR/modules/doer/`, registers `doer` in `$WTFUTIL_DIR/app/widget_maker.go`, and runs `go install .` to update `wtf`.
-
 ## Testing
+
+Run the unit test suite:
 
 ```bash
 go test -v ./...
