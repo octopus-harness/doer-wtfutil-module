@@ -3,7 +3,7 @@
 [![Go Version](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![wtfutil](https://img.shields.io/badge/wtfutil-module-blue)](https://github.com/wtfutil/wtf)
 
-A lightweight, idiomatic Go module for [wtfutil](https://github.com/wtfutil/wtf) that integrates with an unauthenticated [Doer](https://github.com/octopus-harness/doer) instance to surface real-time **done** vs. **not done** todo metrics and per-list progress directly in your terminal dashboard.
+A lightweight, idiomatic Go module for [wtfutil](https://github.com/wtfutil/wtf) that integrates with [Doer](https://github.com/octopus-harness/doer) to surface real-time **done** vs. **not done** todo metrics and per-list progress directly in your terminal dashboard.
 
 ## Widget Preview
 
