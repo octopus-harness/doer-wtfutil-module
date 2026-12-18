@@ -48,11 +48,11 @@ func RenderSummary(summary *Summary) string {
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "[white]Total:[white] [green]%d done[white] / [yellow]%d not done[white] (%d total)\n",
+	fmt.Fprintf(&b, " [white]Total:[white] [green]%d done[white] / [yellow]%d not done[white] (%d total)\n",
 		summary.TotalDone, summary.TotalNotDone, summary.Total)
 
 	if len(summary.Lists) == 0 {
-		b.WriteString("\n[gray]No todo lists found[white]\n")
+		b.WriteString("\n [gray]No todo lists found[white]\n")
 		return b.String()
 	}
 
@@ -63,7 +63,7 @@ func RenderSummary(summary *Summary) string {
 		if title == "" {
 			title = fmt.Sprintf("List #%d", list.ID)
 		}
-		fmt.Fprintf(&b, "  [aqua]%s[white]: %d/%d done\n", title, done, total)
+		fmt.Fprintf(&b, " [aqua]%s[white]: %d/%d done\n", title, done, total)
 	}
 
 	return b.String()
