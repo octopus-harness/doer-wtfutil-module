@@ -11,14 +11,14 @@ import (
 
 func TestFetchSummary_AggregatesCounts(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/todo_lists.json" {
+		if r.URL.Path != "/api/v1/todo_lists" {
 			t.Fatalf("unexpected path: %s", r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[
+		_, _ = w.Write([]byte(`{"todo_lists":[
 			{"id": 1, "title": "Inbox", "done_count": 3, "total_count": 18},
 			{"id": 2, "title": "Content Ideas", "done_count": 0, "total_count": 3}
-		]`))
+		]}`))
 	}))
 	defer srv.Close()
 
@@ -45,9 +45,9 @@ func TestFetchSummary_AggregatesCounts(t *testing.T) {
 func TestFetchSummary_ComputesFromItemsFallback(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[
+		_, _ = w.Write([]byte(`{"todo_lists":[
 			{"id": 1, "title": "Sprint", "items": [{"done": true}, {"done": false}, {"done": true}]}
-		]`))
+		]}`))
 	}))
 	defer srv.Close()
 
@@ -87,13 +87,13 @@ func TestFetchSummary_HTTPError(t *testing.T) {
 func TestWidget_RenderSummaryAndError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"id": 1, "title": "Inbox", "done_count": 3, "total_count": 18}]`))
+		_, _ = w.Write([]byte(`{"todo_lists":[{"id": 1, "title": "Inbox", "body": "- [x] done\n- [ ] todo 1\n- [ ] todo 2"}]}`))
 	}))
 	defer srv.Close()
 
 	w := NewWidget(&Settings{RemoteURL: srv.URL})
 	out := w.Content(context.Background())
-	if !strings.Contains(out, "3 done") || !strings.Contains(out, "15 not done") || !strings.Contains(out, "Inbox") {
+	if !strings.Contains(out, "1 done") || !strings.Contains(out, "2 not done") || !strings.Contains(out, "Inbox") {
 		t.Errorf("unexpected widget output: %q", out)
 	}
 

@@ -18,17 +18,18 @@ type TodoItem struct {
 	Done bool `json:"done"`
 }
 
-// TodoList represents a single Doer todo list returned by GET /todo_lists.json.
+// TodoList represents a single Doer todo list returned by GET /api/v1/todo_lists.
 type TodoList struct {
 	ID         int        `json:"id"`
 	Title      string     `json:"title"`
+	Body       string     `json:"body"`
 	DoneCount  int        `json:"done_count"`
 	TotalCount int        `json:"total_count"`
 	Items      []TodoItem `json:"items,omitempty"`
 }
 
 // Counts returns the (done, notDone, total) counts for this list.
-// If TotalCount is 0 and Items are present, it computes counts from Items.
+// If TotalCount is 0, it computes counts from Items or Markdown checkboxes in Body.
 func (l TodoList) Counts() (done, notDone, total int) {
 	done = l.DoneCount
 	total = l.TotalCount
@@ -40,10 +41,31 @@ func (l TodoList) Counts() (done, notDone, total int) {
 				done++
 			}
 		}
+	} else if total == 0 && l.Body != "" {
+		done, notDone, total = countMarkdownCheckboxes(l.Body)
+		return done, notDone, total
 	}
 	notDone = total - done
 	if notDone < 0 {
 		notDone = 0
+	}
+	return done, notDone, total
+}
+
+func countMarkdownCheckboxes(body string) (done, notDone, total int) {
+	for _, line := range strings.Split(body, "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(trimmed, "- [x] "), strings.HasPrefix(trimmed, "- [X] "),
+			strings.HasPrefix(trimmed, "* [x] "), strings.HasPrefix(trimmed, "* [X] "),
+			trimmed == "- [x]", trimmed == "- [X]", trimmed == "* [x]", trimmed == "* [X]":
+			done++
+			total++
+		case strings.HasPrefix(trimmed, "- [ ] "), strings.HasPrefix(trimmed, "* [ ] "),
+			trimmed == "- [ ]", trimmed == "* [ ]":
+			notDone++
+			total++
+		}
 	}
 	return done, notDone, total
 }
@@ -79,7 +101,7 @@ func (c *Client) FetchSummary(ctx context.Context) (*Summary, error) {
 		return nil, ErrMissingRemoteURL
 	}
 
-	endpoint := c.baseURL + "/todo_lists.json"
+	endpoint := c.baseURL + "/api/v1/todo_lists"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
@@ -96,10 +118,13 @@ func (c *Client) FetchSummary(ctx context.Context) (*Summary, error) {
 		return nil, fmt.Errorf("unexpected status %d from %s", resp.StatusCode, endpoint)
 	}
 
-	var lists []TodoList
-	if err := json.NewDecoder(resp.Body).Decode(&lists); err != nil {
+	var payload struct {
+		TodoLists []TodoList `json:"todo_lists"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
 		return nil, fmt.Errorf("decode response: %w", err)
 	}
+	lists := payload.TodoLists
 
 	summary := &Summary{
 		Lists: lists,

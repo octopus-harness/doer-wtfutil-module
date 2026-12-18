@@ -27,9 +27,13 @@ wtf:
 
 ## Integration into `wtfutil`
 
-1. Import `github.com/octopus-harness/doer-wtfutil-module` (or copy the package into `modules/doer/`).
-2. In your `wtfutil` widget wrapper, embed `view.TextWidget` and call `widget.Content(context.Background())` inside `Refresh()` to update the view via `Redraw`.
-3. Register the module in `app/widget_maker.go`.
+Run the included install script (defaults to `/Users/leonid/src/wtfutil`, override with `WTFUTIL_DIR`):
+
+```bash
+./install.sh
+```
+
+This copies the module into `$WTFUTIL_DIR/modules/doer/`, registers `doer` in `$WTFUTIL_DIR/app/widget_maker.go`, and runs `go install .` to update `wtf`.
 
 ## Testing
 
