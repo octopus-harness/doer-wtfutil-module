@@ -49,7 +49,7 @@ func RenderSummary(summary *Summary) string {
 
 	var b strings.Builder
 	b.Grow(64 + len(summary.Lists)*48)
-	fmt.Fprintf(&b, " [white]Total:[white] [green]%d done[white] / [yellow]%d not done[white] (%d total)\n",
+	fmt.Fprintf(&b, " [yellow]Total:[white] [green]%d[white]/[yellow]%d[white] (%d)\n",
 		summary.TotalDone, summary.TotalNotDone, summary.Total)
 
 	if len(summary.Lists) == 0 {
@@ -64,7 +64,13 @@ func RenderSummary(summary *Summary) string {
 		if title == "" {
 			title = fmt.Sprintf("List #%d", list.ID)
 		}
-		fmt.Fprintf(&b, " [aqua]%s[white]: %d/%d done\n", title, done, total)
+		doneColor := "gray"
+		if done > 0 && done == total {
+			doneColor = "green"
+		} else if done > 0 {
+			doneColor = "yellow"
+		}
+		fmt.Fprintf(&b, " [aqua]%s[white]: ([%s]%d[white]/[green]%d[white])\n", title, doneColor, done, total)
 	}
 
 	return b.String()

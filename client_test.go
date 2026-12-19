@@ -93,8 +93,32 @@ func TestWidget_RenderSummaryAndError(t *testing.T) {
 
 	w := NewWidget(&Settings{RemoteURL: srv.URL})
 	out := w.Content(context.Background())
-	if !strings.Contains(out, "1 done") || !strings.Contains(out, "2 not done") || !strings.Contains(out, "Inbox") {
+	expectedHeader := " [yellow]Total:[white] [green]1[white]/[yellow]2[white] (3)\n"
+	expectedRow := " [aqua]Inbox[white]: ([yellow]1[white]/[green]3[white])\n"
+	if !strings.Contains(out, expectedHeader) || !strings.Contains(out, expectedRow) {
 		t.Errorf("unexpected widget output: %q", out)
+	}
+
+	// Verify color coding for 0 done (gray), partial (yellow), and all done (green).
+	rendered := RenderSummary(&Summary{
+		TotalDone:    4,
+		TotalNotDone: 16,
+		Total:        20,
+		Lists: []TodoList{
+			{ID: 1, Title: "Inbox", DoneCount: 0, TotalCount: 7},
+			{ID: 2, Title: "Optimizations", DoneCount: 1, TotalCount: 10},
+			{ID: 3, Title: "DoneList", DoneCount: 3, TotalCount: 3},
+		},
+	})
+	for _, want := range []string{
+		" [yellow]Total:[white] [green]4[white]/[yellow]16[white] (20)\n",
+		" [aqua]Inbox[white]: ([gray]0[white]/[green]7[white])\n",
+		" [aqua]Optimizations[white]: ([yellow]1[white]/[green]10[white])\n",
+		" [aqua]DoneList[white]: ([green]3[white]/[green]3[white])\n",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("RenderSummary missing %q in:\n%s", want, rendered)
+		}
 	}
 
 	errWidget := NewWidget(&Settings{RemoteURL: ""})
